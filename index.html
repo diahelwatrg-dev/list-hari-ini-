@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LIST HARI INI — Work Log</title>
+  <style>
+    :root {
+      --bg: #f6f3ec;
+      --card: #ffffff;
+      --ink: #1e2421;
+      --muted: #5d6761;
+      --accent: #2f5d46;
+      --accent-soft: #e6efe9;
+      --border: #e2ddd3;
+      --danger: #a63a3a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding: 24px 16px 64px;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
+    .sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .status {
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    form {
+      display: grid;
+      grid-template-columns: 210px 1fr auto;
+      gap: 10px;
+    }
+    @media (max-width: 680px) { form { grid-template-columns: 1fr; } }
+    select, input, button {
+      font: inherit;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    input:focus, select:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid var(--border);
+    }
+    button.danger {
+      background: transparent;
+      color: var(--danger);
+      border: 1px solid #e5c4c4;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+    }
+    .filters, .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .list { display: flex; flex-direction: column; gap: 10px; }
+    .item {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: flex-start;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+    .task { font-size: 15px; font-weight: 500; word-break: break-word; }
+    .meta { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .empty { text-align: center; color: var(--muted); padding: 28px 12px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>LIST HARI INI</h1>
+        <div class="sub">Catatan tugas selesai lintas project · Retensi otomatis 10 hari</div>
+      </div>
+      <div id="syncStatus" class="status">Menghubungkan...</div>
+    </header>
+
+    <div class="card">
+      <form id="logForm">
+        <select id="projectSelect" required>
+          <option value="Rich Mind Programming">Rich Mind Programming</option>
+          <option value="Trangjiwo">Trangjiwo</option>
+          <option value="ELWA">ELWA</option>
+          <option value="R'ose Angel">R'ose Angel</option>
+          <option value="Dewandra">Dewandra</option>
+          <option value="Koneksi Kerja Indonesia">Koneksi Kerja Indonesia</option>
+          <option value="Lainnya">Lainnya</option>
+        </select>
+        <input id="taskInput" type="text" placeholder="Tugas yang sudah selesai hari ini..." required />
+        <button type="submit">Simpan</button>
+      </form>
+    </div>
+
+    <div class="card toolbar">
+      <div class="filters">
+        <select id="filterProject">
+          <option value="ALL">Semua Project</option>
+          <option value="Rich Mind Programming">Rich Mind Programming</option>
+          <option value="Trangjiwo">Trangjiwo</option>
+          <option value="ELWA">ELWA</option>
+          <option value="R'ose Angel">R'ose Angel</option>
+          <option value="Dewandra">Dewandra</option>
+          <option value="Koneksi Kerja Indonesia">Koneksi Kerja Indonesia</option>
+          <option value="Lainnya">Lainnya</option>
+        </select>
+        <span id="countLabel" class="sub">0 item</span>
+      </div>
+      <div class="actions">
+        <button type="button" class="secondary" id="exportBtn">Export JSON</button>
+        <button type="button" class="secondary" id="importBtn">Import JSON</button>
+        <input type="file" id="importFile" accept="application/json" hidden />
+      </div>
+    </div>
+
+    <div id="listContainer" class="list"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import {
+      getFirestore, collection, addDoc, deleteDoc, doc,
+      onSnapshot, query, orderBy
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAt9cd6ISp84EerMbi0XrbM3-5a_gySmbc",
+      authDomain: "list-hari-ini-1642b.firebaseapp.com",
+      projectId: "list-hari-ini-1642b",
+      storageBucket: "list-hari-ini-1642b.firebasestorage.app",
+      messagingSenderId: "324249669217",
+      appId: "1:324249669217:web:bc2de3488b03641e5be420",
+      measurementId: "G-27PE8924XS"
+    };
+
+    const RETENTION_DAYS = 10;
+    const RETENTION_MS = RETENTION_DAYS * 24 * 60 * 60 * 1000;
+    const LOCAL_KEY = "list_hari_ini_backup_v1";
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const logsCol = collection(db, "workLogs");
+
+    const statusEl = document.getElementById("syncStatus");
+    const formEl = document.getElementById("logForm");
+    const projectEl = document.getElementById("projectSelect");
+    const taskEl = document.getElementById("taskInput");
+    const filterEl = document.getElementById("filterProject");
+    const countEl = document.getElementById("countLabel");
+    const listEl = document.getElementById("listContainer");
+    const exportBtn = document.getElementById("exportBtn");
+    const importBtn = document.getElementById("importBtn");
+    const importFile = document.getElementById("importFile");
+
+    let items = [];
+
+    function saveLocal(data) {
+      try { localStorage.setItem(LOCAL_KEY, JSON.stringify(data)); } catch (_) {}
+    }
+    function loadLocal() {
+      try { return JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]"); } catch (_) { return []; }
+    }
+    function daysLeft(createdAt) {
+      const remaining = (createdAt + RETENTION_MS) - Date.now();
+      return Math.max(0, Math.ceil(remaining / (24 * 60 * 60 * 1000)));
+    }
+    function formatDate(ts) {
+      return new Date(ts).toLocaleString("id-ID", {
+        day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit"
+      });
+    }
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&")
+        .replaceAll("<", "<")
+        .replaceAll(">", ">")
+        .replaceAll('"', """);
+    }
+    function render() {
+      const filter = filterEl.value;
+      const filtered = filter === "ALL" ? items : items.filter(x => x.project === filter);
+      countEl.textContent = `${filtered.length} item`;
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="empty">Belum ada catatan tugas untuk filter ini.</div>`;
+        return;
+      }
+      listEl.innerHTML = filtered.map(item => `
+        <div class="item">
+          <div>
+            <span class="badge">${escapeHtml(item.project)}</span>
+            <div class="task">${escapeHtml(item.task)}</div>
+            <div class="meta">Dicatat ${formatDate(item.createdAt)} · Sisa retensi ${daysLeft(item.createdAt)} hari</div>
+          </div>
+          <button class="danger" data-id="${escapeHtml(item.id)}">Hapus</button>
+        </div>
+      `).join("");
+    }
+    async function purgeExpiredFirestore(docs) {
+      const now = Date.now();
+      for (const d of docs) {
+        const data = d.data();
+        if (typeof data.createdAt === "number" && (now - data.createdAt) >= RETENTION_MS) {
+          try { await deleteDoc(doc(db, "workLogs", d.id)); } catch (_) {}
+        }
+      }
+    }
+
+    const q = query(logsCol, orderBy("createdAt", "desc"));
+    onSnapshot(q, (snap) => {
+      statusEl.textContent = "Firestore aktif";
+      const now = Date.now();
+      const freshDocs = [];
+      items = snap.docs
+        .filter(d => {
+          const createdAt = d.data().createdAt || now;
+          const expired = (now - createdAt) >= RETENTION_MS;
+          if (expired) freshDocs.push(d);
+          return !expired;
+        })
+        .map(d => ({
+          id: d.id,
+          project: d.data().project || "Lainnya",
+          task: d.data().task || "",
+          createdAt: d.data().createdAt || now
+        }));
+      saveLocal(items);
+      render();
+      if (freshDocs.length) purgeExpiredFirestore(freshDocs);
+    }, () => {
+      statusEl.textContent = "Mode lokal (offline)";
+      const now = Date.now();
+      items = loadLocal().filter(x => (now - (x.createdAt || now)) < RETENTION_MS);
+      render();
+    });
+
+    formEl.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const task = taskEl.value.trim();
+      const project = projectEl.value;
+      if (!task) return;
+      const payload = { project, task, createdAt: Date.now() };
+      taskEl.value = "";
+      try {
+        await addDoc(logsCol, payload);
+      } catch (_) {
+        const localItem = { id: "local-" + Date.now(), ...payload };
+        items = [localItem, ...items];
+        saveLocal(items);
+        render();
+      }
+    });
+
+    listEl.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-id]");
+      if (!btn) return;
+      const id = btn.dataset.id;
+      if (id.startsWith("local-")) {
+        items = items.filter(x => x.id !== id);
+        saveLocal(items);
+        render();
+        return;
+      }
+      try { await deleteDoc(doc(db, "workLogs", id)); } catch (_) {}
+    });
+
+    filterEl.addEventListener("change", render);
+
+    exportBtn.addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(items, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `list-hari-ini-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    importBtn.addEventListener("click", () => importFile.click());
+    importFile.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        if (!Array.isArray(parsed)) return;
+        for (const row of parsed) {
+          if (!row?.task) continue;
+          await addDoc(logsCol, {
+            project: row.project || "Lainnya",
+            task: String(row.task),
+            createdAt: typeof row.createdAt === "number" ? row.createdAt : Date.now()
+          });
+        }
+      } catch (_) {}
+      importFile.value = "";
+    });
+  </script>
+</body>
+</html>
